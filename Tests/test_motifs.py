@@ -28,6 +28,32 @@ from Bio.Seq import Seq
 class TestBasic(unittest.TestCase):
     """Basic motif tests."""
 
+    def test_dist_pearson(self):
+        for first, second in (
+            ("CCCCCA", "AGGGGG"),
+            ("AAAAAA", "CCCCCC"),
+            ("TACGC", "GTTACCCGG"),
+        ):
+            a = motifs.create([Seq(first)] * 10)
+            b = motifs.create([Seq(second)] * 10)
+            a.pseudocounts = b.pseudocounts = 0.5
+            x, y = a.pssm, b.pssm
+            scores = {}
+            for offset in range(1 - y.length, x.length):
+                with self.subTest(first=first, second=second, offset=offset):
+                    left = min(0, offset)
+                    right = max(x.length, offset + y.length)
+                    u = np.zeros((4, right - left))
+                    v = np.zeros_like(u)
+                    u[:, -left : x.length - left] = list(x.values())
+                    v[:, offset - left : offset - left + y.length] = list(y.values())
+                    expected = np.corrcoef(u.ravel(), v.ravel())[0, 1]
+                    self.assertAlmostEqual(x.dist_pearson_at(y, offset), expected)
+                    scores[offset] = expected
+            distance, best = x.dist_pearson(y)
+            self.assertAlmostEqual(distance, 1 - max(scores.values()))
+            self.assertAlmostEqual(scores[best], max(scores.values()))
+
     def test_format(self):
         m = motifs.create([Seq("ATATA")])
         m.name = "Foo"

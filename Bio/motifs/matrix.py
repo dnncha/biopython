@@ -585,21 +585,20 @@ class PositionSpecificScoringMatrix(GenericPositionMatrix):
 
     def dist_pearson_at(self, other, offset):
         """Return the similarity score based on pearson correlation at the given offset."""
+        if offset < 0:
+            return other.dist_pearson_at(self, -offset)
         letters = self.alphabet
-        sx = 0.0  # \sum x
-        sy = 0.0  # \sum y
-        sxx = 0.0  # \sum x^2
-        sxy = 0.0  # \sum x \cdot y
-        syy = 0.0  # \sum y^2
         norm = max(self.length, offset + other.length) * len(letters)
-        for pos in range(min(self.length - offset, other.length)):
-            xi = [self[letter, pos + offset] for letter in letters]
-            yi = [other[letter, pos] for letter in letters]
-            sx += sum(xi)
-            sy += sum(yi)
-            sxx += sum(x * x for x in xi)
-            sxy += sum(x * y for x, y in zip(xi, yi))
-            syy += sum(y * y for y in yi)
+        overlap = min(self.length - offset, other.length)
+        sx = sy = sxx = syy = sxy = 0.0
+        for letter in letters:
+            x = self[letter]
+            y = other[letter]
+            sx += sum(x)
+            sy += sum(y)
+            sxx += sum(value * value for value in x)
+            syy += sum(value * value for value in y)
+            sxy += sum(x[i + offset] * y[i] for i in range(overlap))
         sx /= norm
         sy /= norm
         sxx /= norm
